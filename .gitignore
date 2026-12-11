@@ -1,0 +1,22 @@
+# Downloaded / built artifacts: fetched into place by coordinator.sh +
+# scripts/fetch_runtime.sh + scripts/fetch_model.sh (never committed).
+.venv/
+models/
+runtime/src/
+runtime/build/
+runtime/toolchain/
+runtime/strata/
+Deps/
+state/
+profiles/*.jsonl
+profiles/latest.json
+profiles/history.csv
+config/hf_token
+
+# Local run residue
+*.log
+__pycache__/
+benchmarks/task_2/
+zcode-session-export.json
+cgptissue.md
+MIGRATION.md

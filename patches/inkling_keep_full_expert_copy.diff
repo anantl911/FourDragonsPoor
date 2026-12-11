@@ -1,0 +1,17 @@
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -3198,9 +3198,11 @@
+     }
+ 
+     // with n_copies > 1, the scheduler shares one device copy across splits, so later passes would miss experts
+-    if (ggml_backend_sched_get_n_copies(lctx->sched.get()) > 1) {
+-        return false;
+-    }
++    // Inkling's looped layers keep upstream's full copy: with the selective per-pass upload that PR #33256 enables
++    // for them, prompt processing of natural text crashed with a CUDA "illegal memory access" (Xid 13) between
++    // 8K and 19K tokens on an RTX 3050 4 GB, with and without BasinKV and with and without the MoE cache. The
++    // per-split copy allocation of that fix is kept; only the selective upload stays off for this architecture.
++    if (lctx->model.arch == LLM_ARCH_INKLING2_LOOP || ggml_backend_sched_get_n_copies(lctx->sched.get()) > 1) {
+         return false;
+     }
+ 

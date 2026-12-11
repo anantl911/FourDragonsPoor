@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2048</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh;display:flex;justify-content:center;padding:16px;
+    background:#14141a;color:#ececf2;overscroll-behavior:none;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-user-select:none;user-select:none;
+  }
+  #wrap{width:min(520px,calc(100vw - 32px))}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  h1{font-size:34px;letter-spacing:1px;color:#edc22e;margin-right:auto}
+  .box{background:#22222c;border:1px solid #3a3a48;border-radius:10px;padding:6px 14px;text-align:center;min-width:78px}
+  .box span{display:block;font-size:11px;letter-spacing:2px;color:#9a9aa8;text-transform:uppercase}
+  .box b{font-size:20px}
+  button{background:#22222c;color:#ececf2;border:1px solid #3a3a48;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
+  button:hover:not(:disabled){background:#2d2d3a}
+  button:disabled{opacity:.4;cursor:default}
+  #board{position:relative;width:100%;aspect-ratio:1;background:#22222c;border:1px solid #3a3a48;border-radius:14px;touch-action:none;overflow:hidden}
+  .cell,.tile{position:absolute;border-radius:10px}
+  .cell{background:#2e2e3a}
+  .tile{display:flex;align-items:center;justify-content:center;font-weight:800;transition:transform .12s ease-in-out,opacity .14s ease-in .06s}
+  .tile.pop{animation:pop .16s ease-out}
+  .tile.bump{animation:bump .18s ease-out}
+  .tile.gone{opacity:0}
+  @keyframes pop{from{scale:.4;opacity:.3}to{scale:1;opacity:1}}
+  @keyframes bump{0%,100%{scale:1}45%{scale:1.18}}
+  #ovl{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;text-align:center;background:rgba(12,12,18,.78)}
+  #ovl.hide{display:none}
+  #ovlMsg{font-size:30px;font-weight:800;line-height:1.3}
+  #ovlMsg small{display:block;font-size:15px;font-weight:400;color:#9a9aa8}
+  #ovlBtns{display:flex;gap:10px}
+  #hint{margin-top:10px;text-align:center;font-size:12.5px;color:#9a9aa8}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1>2048</h1>
+    <div class="box"><span>Score</span><b id="score">0</b></div>
+    <div class="box"><span>Best</span><b id="best">0</b></div>
+    <button id="undo" disabled>Undo</button>
+    <button id="new">New Game</button>
+  </header>
+  <div id="board">
+    <div id="ovl" class="hide"><div id="ovlMsg"></div><div id="ovlBtns"></div></div>
+  </div>
+  <div id="hint">Arrow keys / WASD to move &middot; swipe on touch &middot; U undo &middot; R restart</div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const board = $('board'), scoreEl = $('score'), bestEl = $('best'), undoBtn = $('undo');
+const ovl = $('ovl'), ovlMsg = $('ovlMsg'), ovlBtns = $('ovlBtns');
+const PAD = 10, GAP = 10;
+let CELL = 100, grid = new Array(16).fill(null), dead = [], score = 0, best = 0;
+let undoState = null, won = false, over = false, rng = null, calls = 0;
+
+try { best = +localStorage.getItem('t2_best') || 0; } catch (e) {}
+bestEl.textContent = best;
+
+const bg = [];
+for (let i = 0; i < 16; i++) { const c = document.createElement('div'); c.className = 'cell'; board.appendChild(c); bg.push(c); }
+
+/* The exact mulberry32 generator required by the spec */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function roll(){ calls++; return rng(); }
+
+function paint(el, v){
+  if (el._t) el.classList.remove(el._t);
+  el._t = 't' + (v <= 2048 ? v : 'top');
+  el.classList.add(el._t);
+  el.textContent = v;
+}
+function font(v){ const n = String(v).length; return CELL * (n <= 2 ? .42 : n === 3 ? .36 : n === 4 ? .3 : .24); }
+function place(el, cell){ el.style.transform = 'translate(' + (PAD + (cell % 4) * (CELL + GAP)) + 'px,' + (PAD + (cell >> 2) * (CELL + GAP)) + 'px)'; }
+
+function layout(){
+  CELL = (board.clientWidth - 2 * PAD - 3 * GAP) / 4;
+  const s = CELL + 'px';
+  for (let i = 0; i < 16; i++) { bg[i].style.width = bg[i].style.height = s; place(bg[i], i); }
+  grid.forEach((t, i) => { if (t) { t.el.style.width = t.el.style.height = s; paint(t.el, t.v); place(t.el, i); t.el.style.fontSize = font(t.v) + 'px'; } });
+  for (const d of dead) { d.el.style.width = d.el.style.height = s; place(d.el, d.cell); }
+}
+
+function sync(){
+  scoreEl.textContent = score;
+  if (score > best) { best = score; bestEl.textContent = best; try { localStorage.setItem('t2_best', best); } catch (e) {} }
+}
+
+function showOvl(html, btns){
+  ovlMsg.innerHTML = html; ovlBtns.innerHTML = '';
+  for (const b of btns) { const el = document.createElement('button'); el.textContent = b[0]; el.onclick = b[1]; ovlBtns.appendChild(el); }
+  ovl.classList.remove('hide');
+}
+function hideOvl(){ ovl.classList.add('hide'); }
+
+function reset(){
+  for (const t of grid) if (t) t.el.remove();
+  for (const d of dead) d.el.remove();
+  grid = new Array(16).fill(null); dead = [];
+  score = 0; won = false; over = false; undoState = null;
+  rng = mulberry32(42); calls = 0;
+  spawn(); spawn();
+  undoBtn.disabled = true; hideOvl(); layout(); sync();
+}
+
+function spawn(){
+  const emp = [];
+  for (let i = 0; i < 16; i++) if (!grid[i]) emp.push(i);
+  const cell = emp[Math.floor(roll() * emp.length)];
+  const v = roll() < 0.9 ? 2 : 4;
+  const el = document.createElement('div');
+  el.className = 'tile pop';
+  paint(el, v);
+  board.appendChild(el);
+  grid[cell] = { v, el };
+}
+
+function computeMove(g, dir){
+  const ng = new Array(16).fill(null), bumps = [], gone = [];
+  let gained = 0;
+  for (let k = 0; k < 4; k++) {
+    const line = [];
+    for (let j = 0; j < 4; j++) {
+      const r = dir === 1 ? j : dir === 3 ? 3 - j : k;
+      const c = dir === 0 ? j : dir === 2 ? 3 - j : k;
+      line.push(r * 4 + c);
+    }
+    const out = [];
+    for (const i of line) {
+      const t = g[i];
+      if (!t) continue;
+      const last = out[out.length - 1];
+      if (last && !last.m && last.t.v === t.v) {
+        last.t.v *= 2; last.m = true; gained += last.t.v;
+        gone.push({ el: t.el, cell: line[out.length - 1] });
+        bumps.push(last.t);
+      } else out.push({ t, m: false });
+    }
+    out.forEach((o, j) => ng[line[j]] = o.t);
+  }
+  return { ng, bumps, gone, gained };
+}
+
+function move(dir){
+  if (over || !ovl.classList.contains('hide')) return;
+  for (const d of dead) d.el.remove();
+  dead = [];
+  const snap = { cells: grid.map(t => t ? t.v : 0), score, calls };
+  const mv = computeMove(grid, dir);
+  if (mv.ng.every((t, i) => (t ? t.v : 0) === snap.cells[i])) return;
+  grid = mv.ng; score += mv.gained;
+  undoState = snap; undoBtn.disabled = false;
+  spawn(); layout(); sync();
+  for (const t of mv.bumps) { t.el.classList.remove('bump'); void t.el.offsetWidth; t.el.classList.add('bump'); }
+  for (const d of mv.gone) { place(d.el, d.cell); d.el.classList.add('gone'); }
+  dead = mv.gone;
+  const gone = dead;
+  setTimeout(() => { for (const d of gone) d.el.remove(); }, 350);
+  if (!won && grid.some(t => t && t.v >= 2048)) {
+    won = true;
+    showOvl('You win!', [['Keep Going', keepGoing], ['New Game', reset]]);
+  } else if (!canMove()) {
+    over = true;
+    showOvl('Game over<small>Score: ' + score + '</small>', [['Try Again', reset]]);
+  }
+}
+
+function canMove(){
+  for (let i = 0; i < 16; i++) {
+    if (!grid[i]) return true;
+    if (i % 4 < 3 && grid[i + 1] && grid[i + 1].v === grid[i].v) return true;
+    if (i < 12 && grid[i + 4] && grid[i + 4].v === grid[i].v) return true;
+  }
+  return false;
+}
+
+function keepGoing(){
+  hideOvl();
+  if (!canMove()) { over = true; showOvl('Game over<small>Score: ' + score + '</small>', [['Try Again', reset]]); }
+}
+
+function undo(){
+  if (!undoState) return;
+  const s = undoState;
+  for (const t of grid) if (t) t.el.remove();
+  for (const d of dead) d.el.remove();
+  dead = []; grid = new Array(16).fill(null);
+  s.cells.forEach((v, i) => {
+    if (v) { const el = document.createElement('div'); el.className = 'tile'; paint(el, v); board.appendChild(el); grid[i] = { v, el }; }
+  });
+  score = s.score; rng = mulberry32(42);
+  for (let i = 0; i < s.calls; i++) rng();
+  calls = s.calls;
+  undoState = null; undoBtn.disabled = true; over = false;
+  hideOvl(); layout(); sync();
+}
+
+document.getElementById('new').onclick = reset;
+undoBtn.onclick = undo;
+
+// arrows/WASD move, U undo, R restart; arrows never scroll the page
+const DIRS = { ArrowLeft: 0, ArrowUp: 1, ArrowRight: 2, ArrowDown: 3, a: 0, w: 1, d: 2, s: 3 };
+addEventListener('keydown', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k in DIRS) { e.preventDefault(); move(DIRS[k]); }
+  else if (k === 'u') undo();
+  else if (k === 'r') reset();
+});
+
+// swipe with pointer events (mouse + touch), threshold 24 px
+let sx = 0, sy = 0;
+board.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; board.setPointerCapture(e.pointerId); });
+board.addEventListener('pointerup', e => {
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 3 : 1));
+});
+board.addEventListener('contextmenu', e => e.preventDefault());
+
+addEventListener('resize', layout);
+
+reset();
+</script>
+</body>
+</html>

@@ -1,0 +1,807 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "inkling-local/swift-inkling-2-mini",
+  "share": "disabled",
+  "compaction": {
+    "auto": true,
+    "keep": {
+      "tokens": 15000
+    }
+  },
+  "providers": {
+    "inkling-local": {
+      "name": "Inkling 2 Mini local (Strata/BasinKV)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8080/v1",
+        "headerTimeout": 600000,
+        "chunkTimeout": false
+      },
+      "compatibility": {
+        "reasoningField": "reasoning_content",
+        "maxTokensField": "max_tokens",
+        "supportsPromptCacheKey": false
+      },
+      "models": {
+        "swift-inkling-2-mini": {
+          "modelID": "inkling-2-mini-custom-mix",
+          "type": "chat",
+          "family": "inkling-2-mini",
+          "name": "Swift Inkling 2 Mini (Strata, local)",
+          "capabilities": {
+            "tools": true,
+            "temperature": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "variants": [
+            {
+              "id": "none",
+              "body": {
+                "reasoning_effort": "none"
+              }
+            },
+            {
+              "id": "minimal",
+              "settings": {
+                "reasoningEffort": "minimal"
+              },
+              "body": {
+                "reasoning_effort": "minimal",
+                "reasoning_budget_tokens": 1024
+              }
+            },
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              },
+              "body": {
+                "reasoning_effort": "low",
+                "reasoning_budget_tokens": 2048
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              },
+              "body": {
+                "reasoning_effort": "medium",
+                "reasoning_budget_tokens": 4096
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              },
+              "body": {
+                "reasoning_effort": "high",
+                "reasoning_budget_tokens": 8192
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              },
+              "body": {
+                "reasoning_effort": "xhigh",
+                "reasoning_budget_tokens": 16384
+              }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              },
+              "body": {
+                "reasoning_effort": "max",
+                "reasoning_budget_tokens": 16384
+              }
+            },
+            {
+              "id": "budget",
+              "body": {
+                "reasoning_budget_tokens": 4096
+              }
+            }
+          ],
+          "limit": {
+            "context": 65536,
+            "input": 61440,
+            "output": 8192
+          }
+        },
+        "swift-inkling-2-mini-dense-q8": {
+          "modelID": "swift-inkling-2-mini-dense-q8",
+          "type": "chat",
+          "family": "inkling-2-mini",
+          "name": "Swift Inkling 2 Mini (dense q8_0, local)",
+          "capabilities": {
+            "tools": true,
+            "temperature": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "variants": [
+            {
+              "id": "none",
+              "body": {
+                "reasoning_effort": "none",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20
+              }
+            },
+            {
+              "id": "minimal",
+              "settings": {
+                "reasoningEffort": "minimal"
+              },
+              "body": {
+                "reasoning_effort": "minimal",
+                "reasoning_budget_tokens": 1024,
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20
+              }
+            },
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              },
+              "body": {
+                "reasoning_effort": "low",
+                "reasoning_budget_tokens": 2048,
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              },
+              "body": {
+                "reasoning_effort": "medium",
+                "reasoning_budget_tokens": 4096,
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              },
+              "body": {
+                "reasoning_effort": "high",
+                "reasoning_budget_tokens": 8192,
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              },
+              "body": {
+                "reasoning_effort": "xhigh",
+                "reasoning_budget_tokens": 16384,
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20
+              }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              },
+              "body": {
+                "reasoning_effort": "max",
+                "reasoning_budget_tokens": 16384,
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20
+              }
+            }
+          ],
+          "limit": {
+            "context": 131072,
+            "input": 122880,
+            "output": 262144
+          }
+        },
+        "swift-inkling-2-mini-basinkv": {
+          "modelID": "swift-inkling-2-mini",
+          "type": "chat",
+          "family": "inkling-2-mini",
+          "name": "Swift Inkling 2 Mini (BasinKV, local)",
+          "capabilities": {
+            "tools": true,
+            "temperature": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "variants": [
+            {
+              "id": "none",
+              "body": {
+                "reasoning_effort": "none"
+              }
+            },
+            {
+              "id": "minimal",
+              "settings": {
+                "reasoningEffort": "minimal"
+              },
+              "body": {
+                "reasoning_effort": "minimal",
+                "reasoning_budget_tokens": 1024
+              }
+            },
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              },
+              "body": {
+                "reasoning_effort": "low",
+                "reasoning_budget_tokens": 2048
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              },
+              "body": {
+                "reasoning_effort": "medium",
+                "reasoning_budget_tokens": 4096
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              },
+              "body": {
+                "reasoning_effort": "high",
+                "reasoning_budget_tokens": 8192
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              },
+              "body": {
+                "reasoning_effort": "xhigh",
+                "reasoning_budget_tokens": 16384
+              }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              },
+              "body": {
+                "reasoning_effort": "max",
+                "reasoning_budget_tokens": 16384
+              }
+            },
+            {
+              "id": "budget",
+              "body": {
+                "reasoning_budget_tokens": 4096
+              }
+            }
+          ],
+          "limit": {
+            "context": 65536,
+            "input": 61440,
+            "output": 8192
+          }
+        },
+        "ornith-1.5-35b": {
+          "modelID": "ornith-1.5-35b",
+          "type": "chat",
+          "family": "ornith-qwen3.6",
+          "name": "Ornith 1.5 35B A3B (llama.cpp BasinKV, local)",
+          "capabilities": {
+            "tools": true,
+            "temperature": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "limit": {
+            "context": 262144,
+            "input": 253952,
+            "output": 8192
+          },
+          "variants": [
+            {
+              "id": "none",
+              "body": {
+                "temperature": 0.7,
+                "top_p": 0.8,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repeat_penalty": 1.0,
+                "reasoning_effort": "none"
+              }
+            },
+
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              },
+              "body": {
+                "reasoning_effort": "low",
+                "temperature": 0.7,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repeat_penalty": 1.0,
+                "reasoning_budget_tokens": 2048
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              },
+              "body": {
+                "reasoning_effort": "medium",
+                "temperature": 0.6,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repeat_penalty": 1.0,
+                "reasoning_budget_tokens": 4096
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              },
+              "body": {
+                "reasoning_effort": "high",
+                "temperature": 0.6,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repeat_penalty": 1.0,
+                "reasoning_budget_tokens": 8192
+              }
+            },
+            {
+              "id": "max",
+              "settings": {
+                "reasoningEffort": "max"
+              },
+              "body": {
+                "reasoning_effort": "max",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repeat_penalty": 1.0,
+                "reasoning_budget_tokens": 16384
+              }
+            }
+          ]
+        },
+        "qwen4-35b-a3b-safe": {
+          "modelID": "qwen4-35b-a3b-safe",
+          "type": "chat",
+          "family": "qwen4",
+          "name": "Qwen4 35B A3B GSQ IQ3_S (safe q8/KV-resident, local)",
+          "capabilities": {
+            "tools": true,
+            "temperature": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "off",
+                "none",
+                "low",
+                "high",
+                "xhigh"
+              ]
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "limit": {
+            "context": 262144,
+            "input": 253952,
+            "output": 262144
+          },
+          "variants": [
+            {
+              "id": "off",
+              "body": {
+                "reasoning_effort": "off",
+                "temperature": 0.7,
+                "top_p": 0.8,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "none",
+              "body": {
+                "reasoning_effort": "none",
+                "temperature": 0.7,
+                "top_p": 0.8,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              },
+              "body": {
+                "reasoning_effort": "low",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 0.0,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              },
+              "body": {
+                "reasoning_effort": "high",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 0.0,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              },
+              "body": {
+                "reasoning_effort": "xhigh",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 0.0,
+                "repetition_penalty": 1.0
+              }
+            }
+          ]
+        },
+        "qwen4-35b-a3b-basinkv": {
+          "modelID": "qwen4-35b-a3b-basinkv",
+          "type": "chat",
+          "family": "qwen4",
+          "name": "Qwen4 35B A3B GSQ IQ3_S (BasinKV int8, local)",
+          "capabilities": {
+            "tools": true,
+            "temperature": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "off",
+                "none",
+                "low",
+                "high",
+                "xhigh"
+              ]
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "limit": {
+            "context": 262144,
+            "input": 253952,
+            "output": 262144
+          },
+          "variants": [
+            {
+              "id": "off",
+              "body": {
+                "reasoning_effort": "off",
+                "temperature": 0.7,
+                "top_p": 0.8,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "none",
+              "body": {
+                "reasoning_effort": "none",
+                "temperature": 0.7,
+                "top_p": 0.8,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              },
+              "body": {
+                "reasoning_effort": "low",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 0.0,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              },
+              "body": {
+                "reasoning_effort": "high",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 0.0,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              },
+              "body": {
+                "reasoning_effort": "xhigh",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 0.0,
+                "repetition_penalty": 1.0
+              }
+            }
+          ]
+        },
+        "qwen4-35b-a3b-basinkv-vision": {
+          "modelID": "qwen4-35b-a3b-basinkv",
+          "type": "chat",
+          "family": "qwen4",
+          "name": "Qwen4 35B A3B GSQ IQ3_S (BasinKV int8 + vision CPU, local)",
+          "capabilities": {
+            "tools": true,
+            "temperature": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "off",
+                "none",
+                "low",
+                "high",
+                "xhigh"
+              ]
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "limit": {
+            "context": 262144,
+            "input": 253952,
+            "output": 262144
+          },
+          "variants": [
+            {
+              "id": "off",
+              "body": {
+                "reasoning_effort": "off",
+                "temperature": 0.7,
+                "top_p": 0.8,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "none",
+              "body": {
+                "reasoning_effort": "none",
+                "temperature": 0.7,
+                "top_p": 0.8,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 1.5,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              },
+              "body": {
+                "reasoning_effort": "low",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 0.0,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              },
+              "body": {
+                "reasoning_effort": "high",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 0.0,
+                "repetition_penalty": 1.0
+              }
+            },
+            {
+              "id": "xhigh",
+              "settings": {
+                "reasoningEffort": "xhigh"
+              },
+              "body": {
+                "reasoning_effort": "xhigh",
+                "temperature": 1.0,
+                "top_p": 0.95,
+                "top_k": 20,
+                "min_p": 0.0,
+                "presence_penalty": 0.0,
+                "repetition_penalty": 1.0
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

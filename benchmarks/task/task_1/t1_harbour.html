@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>T1 — Moonlit Harbour</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%;
+    background: #05070c; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  canvas { display: block; image-rendering: auto; cursor: default; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script>
+(function () {
+  "use strict";
+
+  var W = 1280, H = 720, HORIZON = 430;
+  var canvas = document.getElementById("stage");
+  var ctx = canvas.getContext("2d");
+
+  function resize() {
+    var ar = W / H, w = window.innerWidth, h = window.innerHeight;
+    if (h * ar > w) { h = w / ar; } else { w = h * ar; }
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // Deterministic stars via mulberry32 with seed 12345.
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var starRand = mulberry32(12345);
+  var stars = [];
+  for (var i = 0; i < 90; i++) {
+    stars.push({ x: starRand() * W, y: starRand() * HORIZON * 0.82, r: 0.6 + starRand() * 1.3, tw: starRand() * Math.PI * 2 });
+  }
+
+  var mountain = (function () {
+    var pts = [];
+    var rng = mulberry32(99);
+    for (var i = 0; i <= 16; i++) {
+      var x = (i / 16) * W;
+      var y = HORIZON - 60 - Math.sin(i * 0.7) * 45 - rng() * 55 - Math.cos(i * 1.3) * 30;
+      pts.push([x, y]);
+    }
+    pts.push([W, HORIZON], [0, HORIZON]);
+    return pts;
+  })();
+
+  var harbour = (function () {
+    var b = [];
+    var rng = mulberry32(517);
+    var x = -20;
+    while (x < W + 20) {
+      var ww = 40 + rng() * 62;
+      var hh = 24 + rng() * 46;
+      var wins = [];
+      for (var wy = HORIZON - hh + 8; wy < HORIZON - 6; wy += 13) {
+        for (var wx = x + 7; wx < x + ww - 5; wx += 12) {
+          if (rng() > 0.45) wins.push([wx, wy]);
+        }
+      }
+      b.push({ x: x, w: ww, h: hh, wins: wins });
+      x += ww + 3 + rng() * 6;
+    }
+    return b;
+  })();
+
+  var boats = [
+    { type: "sail", x: 300, baseY: 540, phase: 0, amp: 9, sway: 0.012, scale: 1 },
+    { type: "fish", x: 780, baseY: 560, phase: 1.6, amp: 7, sway: 0.009, scale: 1.15 },
+    { type: "buoy", x: 470, baseY: 640, phase: 3.2, amp: 6, sway: 0.018, scale: 0.9 }
+  ];
+
+  // Clicking the lighthouse toggles the beam on/off.
+  var beamOn = true;
+  var lhX = 1080, lhBaseY = HORIZON, lhTopY = HORIZON - 230;
+  var moonX = 960, moonY = 150, moonR = 74;
+
+  var parallax = 0, targetPX = 0;
+  window.addEventListener("mousemove", function (e) {
+    tPX = ((e.clientX / window.innerWidth) * 2 - 1);
+  });
+  canvas.addEventListener("click", function (e) {
+    var rect = canvas.getBoundingClientRect();
+    var px = (e.clientX - rect.left) / rect.width * W;
+    var py = (e.clientY - rect.top) / rect.height * H;
+    if (Math.abs(px - lhX) < 90 && py > lhTopY - 40 && py < lhBaseY + 20) {
+      beamOn = !beamOn;
+    }
+  });
+
+  var hintAlpha = 1, hintStart = null;
+  var lastT = performance.now();
+  var shootingStar = null, nextShootingAt = 0, clock = 0;
+
+  function clampDelta(now) {
+    var dt = (now - lastT) / 1000;
+    lastT = now;
+    if (dt > 0.05) dt = 0.05;
+    return dt;
+  }
+
+  function drawSky(offsetY) {
+    var g = ctx.createLinearGradient(0, -offsetY, 0, HORIZON);
+    g.addColorStop(0, "#162a52");
+    g.addColorStop(0.7, "#3a4a7a");
+    g.addColorStop(1, "#f4a261");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, -offsetY, W, HORIZON + offsetY);
+  }
+
+  function drawStars(t) {
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var a = 0.5 + 0.5 * Math.sin(t * 2 + s.tw);
+      ctx.globalAlpha = 0.35 + a * 0.65;
+      ctx.fillStyle = "#f8ecd1";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawMoon(offsetY) {
+    ctx.save();
+    var hg = ctx.createRadialGradient(moonX, moonY, moonR * 0.4, moonX, moonY, moonR * 3.2);
+    hg.addColorStop(0, "rgba(248,236,209,0.35)");
+    hg.addColorStop(1, "rgba(248,236,209,0)");
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(moonX, moonY - offsetY, moonR * 3.2, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = "#f8ecd1";
+    ctx.beginPath(); ctx.arc(moonX, moonY - offsetY, moonR, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawMountains() {
+    ctx.fillStyle = "#12264a";
+    ctx.beginPath();
+    ctx.moveTo(mountain[0][0], mountain[0][1]);
+    for (var i = 1; i < mountain.length; i++) ctx.lineTo(mountain[i][0], mountain[i][1]);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawSea() {
+    var g = ctx.createLinearGradient(0, HORIZON, 0, H);
+    g.addColorStop(0, "#0b3d5c");
+    g.addColorStop(1, "#06202f");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, HORIZON, W, H - HORIZON);
+  }
+
+  function drawHarbour(offsetY) {
+    for (var i = 0; i < harbour.length; i++) {
+      var b = harbour[i];
+      var bx = b.x - offsetX * 0.5;
+      if (bx + b.w < -20 || bx > W + 20) continue;
+      ctx.fillStyle = "#0a1a30";
+      ctx.fillRect(bx, HORIZON - b.h - offsetY, b.w, b.h);
+      ctx.fillStyle = "#14283f";
+      ctx.fillRect(bx - 2, HORIZON - b.h - offsetY - 5, b.w + 4, 6);
+      ctx.fillStyle = "rgba(255,209,140,0.85)";
+      for (var j = 0; j < b.wins.length; j++) {
+        ctx.fillRect(b.wins[j][0] - offsetX * 0.5, b.wins[j][1] - offsetY, 5, 6);
+      }
+    }
+  }
+
+  function drawFarWave(t) {
+    ctx.fillStyle = "rgba(20,60,90,0.5)";
+    ctx.beginPath();
+    ctx.moveTo(0, HORIZON + 8);
+    for (var x = 0; x <= W; x += 16) {
+      ctx.lineTo(x, HORIZON + 8 + Math.sin(x * 0.02 + t * 1.3) * 4);
+    }
+    ctx.lineTo(W, HORIZON + 40); ctx.lineTo(0, HORIZON + 40); ctx.closePath(); ctx.fill();
+  }
+
+  function drawLighthouse(t) {
+    var x = lhX;
+    if (beamOn) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      var ang = t * (Math.PI * 2 / 9);
+      ctx.translate(x, lhTopY + 40);
+      ctx.rotate(ang);
+      var bg = ctx.createRadialGradient(0, 0, 10, 0, 0, 900);
+      bg.addColorStop(0, "rgba(255,236,190,0.45)");
+      bg.addColorStop(1, "rgba(255,236,190,0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 900, -0.18, 0.18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.fillStyle = "#0c0f14";
+    ctx.beginPath();
+    ctx.moveTo(x - 130, lhBaseY + 20);
+    ctx.quadraticCurveTo(x - 60, lhBaseY - 30, x - 20, lhBaseY - 8);
+    ctx.quadraticCurveTo(x + 40, lhBaseY - 30, x + 130, lhBaseY + 20);
+    ctx.closePath(); ctx.fill();
+
+    var topW = 26, botW = 44;
+    for (var i = 0; i < 8; i++) {
+      var yy = lhTopY + 40 + (i / 8) * (lhBaseY - 40 - (lhTopY + 40));
+      var frac = i / 8, cw = topW + (botW - topW) * frac;
+      ctx.fillStyle = (i % 2 === 0) ? "#f2f2ec" : "#c9302f";
+      ctx.fillRect(x - cw / 2, yy, cw, (lhBaseY - 40 - (lhTopY + 40)) / 8 + 1);
+    }
+    ctx.fillStyle = "#e8c86a";
+    ctx.fillRect(x - topW / 2 - 4, lhTopY + 30, topW + 8, 12);
+    ctx.fillStyle = "#2b2b33";
+    ctx.beginPath();
+    ctx.moveTo(x - topW / 2 - 6, lhTopY + 30);
+    ctx.lineTo(x, lhTopY + 6);
+    ctx.lineTo(x + topW / 2 + 6, lhTopY + 30);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function waveY(x, baseY, t, speed) {
+    return baseY + Math.sin(x * 0.03 + t * speed) * 4;
+  }
+
+  function drawBoat(b, t, offsetX) {
+    var bob = Math.sin(t * b.sway * 60 + b.phase) * b.amp;
+    var tilt = Math.sin(t * b.sway * 30 + b.phase) * 0.05;
+    var x = b.x - offsetX * (b.type === "buoy" ? 0.9 : b.type === "sail" ? 0.6 : 0.7);
+    var y = waveY(x, b.baseY + bob, t, 1.4) * b.scale;
+    var s = b.scale;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.scale(s, s);
+
+    if (b.type === "sail") {
+      ctx.fillStyle = "#f8ecd1";
+      ctx.beginPath(); ctx.moveTo(0, -70); ctx.lineTo(0, 6); ctx.lineTo(40, 6); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, -64); ctx.lineTo(0, 6); ctx.lineTo(-34, 6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "#d9c7a0"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, -72); ctx.lineTo(0, 10); ctx.stroke();
+      ctx.fillStyle = "#3a2f2a";
+      ctx.beginPath();
+      ctx.moveTo(-34, 6); ctx.quadraticCurveTo(0, 26, 34, 6); ctx.lineTo(28, 12); ctx.lineTo(-28, 12); ctx.closePath(); ctx.fill();
+    } else if (b.type === "fish") {
+      ctx.fillStyle = "#5a3a2a";
+      ctx.beginPath();
+      ctx.moveTo(-46, 0); ctx.quadraticCurveTo(0, 26, 46, 0); ctx.lineTo(38, 10); ctx.lineTo(-38, 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#7a5238";
+      ctx.fillRect(-40, -14, 80, 16);
+      ctx.fillStyle = "#2b1d15";
+      ctx.beginPath(); ctx.moveTo(46, 0); ctx.lineTo(60, -12); ctx.lineTo(60, 12); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "#e8c86a"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-40, -14); ctx.lineTo(0, -30); ctx.stroke();
+    } else {
+      ctx.fillStyle = "#c9302f";
+      ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f2f2ec";
+      ctx.fillRect(-16, -4, 32, 8);
+      ctx.strokeStyle = "#333"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(0, -34); ctx.stroke();
+      ctx.fillStyle = "#e8c86a";
+      ctx.beginPath(); ctx.arc(0, -34, 5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawReflectionStroke(cx, col, t) {
+    for (var i = 0; i < 8; i++) {
+      var ry = HORIZON + 15 + i * 14;
+      var rx = Math.sin(t * 2.3 + i) * 5;
+      ctx.strokeStyle = col.replace("A", (0.16 - i * 0.018).toFixed(3));
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 12 + rx, ry);
+      ctx.lineTo(cx + 12 + rx, ry);
+      ctx.stroke();
+    }
+  }
+
+  function drawShootingStar(t) {
+    if (!shootingStar) return;
+    var s = shootingStar;
+    var p = (t - s.t0) / s.life;
+    if (p >= 1) { shootingStar = null; return; }
+    var x = s.x + s.dx * p, y = s.y + s.dy * p;
+    var tailLen = 90;
+    var gx = x - s.dx * 0.6 * tailLen, gy = y - s.dy * 0.6 * tailLen;
+    var g = ctx.createLinearGradient(gx, gy, x, y);
+    g.addColorStop(0, "rgba(255,255,255,0)");
+    g.addColorStop(1, "rgba(255,255,255," + (0.9 * (1 - p)) + ")");
+    ctx.strokeStyle = g; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(x, y); ctx.stroke();
+  }
+
+  function drawMidWave(offsetY, band, baseY, speed, color, t) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(-40, H);
+    for (var x = -40; x <= W + 40; x += 14) {
+      ctx.lineTo(x, baseY + Math.sin(x * 0.025 + t * speed + band) * 6);
+    }
+    ctx.lineTo(W + 40, H); ctx.closePath(); ctx.fill();
+  }
+
+  var frame0 = true;
+  function render(now) {
+    var dt = clampDelta(now);
+    var t = now / 1000;
+    clock += dt;
+
+    if (!shootingStar && clock - nextShootingAt >= 8.5) {
+      var ang = Math.PI * (0.3 + Math.random() * 0.4);
+      var spd = 260 + Math.random() * 160;
+      shootingStar = {
+        x: Math.random() * W * 0.7, y: Math.random() * HORIZON * 0.5,
+        dx: Math.cos(ang) * spd, dy: Math.sin(ang) * spd,
+        t0: t, life: 0.8 + Math.random() * 0.4
+      };
+      nextShootingAt = clock;
+    }
+
+    if (frame0) { hintStart = now; frame0 = false; }
+    if (hintAlpha > 0 && hintStart > 0) {
+      hintAlpha = Math.max(0, 1 - (now - hintStart) / 4000);
+    }
+
+    targetPX = tPX * 10;
+    parallax += (targetPX - parallax) * 0.08;
+    var ox = parallax;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#05070c";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    var scale = Math.min(canvas.width / W, canvas.height / H);
+    var tx = (canvas.width - W * scale) / 2;
+    var ty = (canvas.height - H * scale) / 2;
+    ctx.save();
+    ctx.translate(tx, ty);
+
+    var skyShift = Math.max(-20, Math.min(20, ox * 0.15));
+
+    drawSky(skyShift);
+    drawStars(t);
+    drawMoon(ox * 0.3);
+    drawMountains();
+    drawSea();
+    drawFarWave(t);
+    drawHarbour(ox * 0.5);
+
+    drawMidWave(0, 0, HORIZON + 70, 1.6, "rgba(12,55,80,0.55)", t);
+    drawMidWave(1, 2, HORIZON + 120, 2.1, "rgba(9,45,68,0.6)", t);
+
+    if (beamOn) {
+      ctx.save();
+      var ang = t * (Math.PI * 2 / 9);
+      ctx.translate(lhX, lhTopY + 40);
+      ctx.rotate(ang);
+      var bg = ctx.createRadialGradient(0, 0, 10, 0, 0, 900);
+      bg.addColorStop(0, "rgba(255,236,190,0.4)");
+      bg.addColorStop(1, "rgba(255,236,190,0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 900, -0.17, 0.17); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    drawLighthouse(t);
+    drawMidWave(2, 4, HORIZON + 180, 2.6, "rgba(7,40,60,0.7)", t);
+
+    var sorted = boats.slice().sort(function (a, b) { return a.baseY - b.baseY; });
+    for (var i = 0; i < sorted.length; i++) drawBoat(sorted[i], t, ox);
+
+    drawStrokeReflection(lhX, "rgba(230,120,90,A)", t);
+    drawStrokeReflection(moonX, "rgba(248,236,209,A)", t);
+    for (var k = 0; k < boats.length; k++) {
+      var bob = Math.sin(t * boats[k].sway * 60 + boats[k].phase) * boats[k].amp;
+      var byk = boats[k].baseY + bob;
+      drawStrokeReflection(boats[k].x, "rgba(255,220,170,A)", t);
+    }
+
+    ctx.fillStyle = "rgba(6,32,48,0.85)";
+    ctx.beginPath();
+    for (var xx = -30; xx <= W + 30; xx += 12) {
+      ctx.lineTo(xx, 660 + Math.sin(xx * 0.03 + t * 2.4) * 6);
+    }
+    ctx.lineTo(W + 30, H); ctx.lineTo(-30, H); ctx.closePath(); ctx.fill();
+
+    drawShootingStar(t);
+
+    if (hintAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha = hintAlpha;
+      ctx.fillStyle = "rgba(248,236,209,0.75)";
+      ctx.font = "13px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("click the lighthouse • move mouse for parallax", 24, H - 24);
+      ctx.restore();
+    }
+
+    ctx.restore();
+    requestAnimationFrame(render);
+  }
+  var tPX = 0;
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

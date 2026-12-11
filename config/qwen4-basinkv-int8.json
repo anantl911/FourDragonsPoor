@@ -1,0 +1,33 @@
+{
+  "exe": "__ROOT__/runtime/build/polystrata-poly12/strata-poly",
+  "cwd": "__ROOT__/runtime/src/polystrata-poly12",
+  "tokenizer": "__ROOT__/state/tmp/4gbport/tokenizer-qwen4/tokenizer",
+  "model_name": "qwen4-35b-a3b-basinkv",
+  "arch": "qwen4exp",
+  "reasoning_effort": "high",
+  "preserve_thinking": true,
+  "args": [
+    "--model",
+    "__ROOT__/models/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "--max-context",
+    "262144",
+    "--threads",
+    "4",
+    "--no-draft",
+    "--ple-direct",
+    "--basinkv",
+    "--basinkv-resident",
+    "2048",
+    "--basinkv-cap",
+    "8",
+    "--basinkv-index",
+    "quest",
+    "--basinkv-kv-quant",
+    "int8",
+    "--basinkv-alpha",
+    "-1",
+    "--prompt-cache",
+    "6"
+  ],
+  "log": "__ROOT__/state/tmp/4gbport/qwen4-basinkv/engine-basinkv.log"
+}

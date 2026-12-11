@@ -1,0 +1,22 @@
+{
+  "exe": "__ROOT__/runtime/build/polystrata-poly12/strata-poly",
+  "cwd": "__ROOT__/runtime/src/polystrata-poly12",
+  "tokenizer": "__ROOT__/state/tmp/4gbport/tokenizer-inkling12/tokenizer",
+  "model_name": "swift-inkling-2-mini-dense-q8",
+  "reasoning_effort": "low",
+  "preserve_thinking": true,
+  "args": [
+    "--model",
+    "__ROOT__/models/Swift-Inkling-2-GSQ-RCO-IQ3_S.gguf",
+    "--max-context",
+    "131072",
+    "--threads",
+    "4",
+    "--no-draft",
+    "--prompt-cache",
+    "0",
+    "--kv",
+    "q8_0"
+  ],
+  "log": "__ROOT__/state/tmp/4gbport/inkling-dense-q8/engine-dense-q8.log"
+}

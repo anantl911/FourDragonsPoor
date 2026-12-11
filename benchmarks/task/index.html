@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mario Clone — World 1-1</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;
+    font-family:'Courier New',monospace;}
+  #wrap{display:flex;align-items:center;justify-content:center;height:100vh;}
+  canvas{image-rendering:pixelated;image-rendering:crisp-edges;
+    background:#5c94fc;border:4px solid #222;
+    box-shadow:0 0 40px rgba(0,0,0,.8);}
+  #hint{position:fixed;left:0;right:0;bottom:10px;text-align:center;
+    color:#8ab;font-size:13px;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="800" height="480"></canvas>
+</div>
+<div id="hint">Arrows/WASD move · Space/↑/A jump · Shift/B run · M music · P pause</div>
+<script src="game.js"></script>
+</body>
+</html>
