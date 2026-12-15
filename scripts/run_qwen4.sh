@@ -8,6 +8,7 @@
 # Usage:
 #   scripts/run_qwen4.sh                         interactive menu (terminal only)
 #   scripts/run_qwen4.sh [safe|basinkv|basinkv-vision] [--detach] [--effort off|low|high|xhigh]
+#                         [--ple direct|mmap] [--mem-high SIZE]   (default: --ple direct, no cap = current behavior)
 #   scripts/run_qwen4.sh [--stop | --status]
 #
 # Modes (the two selectable KV paths measured on this 4 GB card):
@@ -55,25 +56,41 @@ MMPROJ="$PROJECT_ROOT/$MODEL_DIR/mmproj-BF16.gguf"
 VISION_EXE="$PROJECT_ROOT/$MODEL_DIR/strata-vision"
 TOKDIR="$STATE_DIR/tmp/4gbport/tokenizer-qwen4/tokenizer"
 
-MODE=""; DETACH=0; EFFORT=""; ACTION="start"; MODE_SET=0; EFFORT_SET=0
+MODE=""; DETACH=0; EFFORT=""; ACTION="start"; MODE_SET=0; EFFORT_SET=0; PLE="direct"; MEM_HIGH=""; PLE_CACHE_MIB=""
+prev=""
 for a in "$@"; do
+  if [[ "$prev" == "--ple" || "$prev" == "--mem-high" || "$prev" == "--ple-cache-mib" || "$prev" == "--effort" ]]; then prev="$a"; continue; fi
+  prev="$a"
   case "$a" in
     safe|basinkv|basinkv-vision) MODE="$a"; MODE_SET=1 ;;
     --detach) DETACH=1 ;;
     --stop)   ACTION="stop" ;;
     --status) ACTION="status" ;;
+    --ple|--mem-high|--ple-cache-mib) ;;
     --effort) ;;
     off|none|low|high|xhigh)
       [[ -n "$EFFORT" ]] || EFFORT="$a"; EFFORT_SET=1 ;;
-    *) fail "Unknown argument: $a (use safe|basinkv|basinkv-vision, --detach, --effort off|low|high|xhigh, --stop, --status)" ;;
+    *) fail "Unknown argument: $a (use safe|basinkv|basinkv-vision, --detach, --effort off|low|high|xhigh, --ple direct|mmap, --mem-high SIZE, --stop, --status)" ;;
   esac
 done
-# --effort takes the following word as its value
+# --effort/--ple/--mem-high take the following word as their value
 prev=""
 for a in "$@"; do
-  if [[ "$prev" == "--effort" ]]; then EFFORT="$a"; EFFORT_SET=1; fi
+  case "$prev" in
+    --effort) EFFORT="$a"; EFFORT_SET=1 ;;
+    --ple) PLE="$a" ;;
+    --mem-high) MEM_HIGH="$a" ;;
+    --ple-cache-mib) PLE_CACHE_MIB="$a" ;;
+  esac
   prev="$a"
 done
+case "$PLE" in
+  direct|mmap) ;;
+  *) fail "--ple must be direct|mmap (got: $PLE)" ;;
+esac
+if [[ -n "$PLE_CACHE_MIB" && ! "$PLE_CACHE_MIB" =~ ^[0-9]+$ ]]; then
+  fail "--ple-cache-mib must be an integer >= 0 (MiB, got: $PLE_CACHE_MIB)"
+fi
 case "$EFFORT" in
   ""|high) ;;                        # config default already "high"
   none) EFFORT="off" ;;
@@ -135,6 +152,10 @@ mkdir -p "$WORK/home"
 
 stop_qwen4() {
   local stopped=0 pid=""
+  if [[ -f "$WORK/scope.unit" ]]; then
+    systemctl --user stop "$(cat "$WORK/scope.unit")" >/dev/null 2>&1 && stopped=1
+    rm -f "$WORK/scope.unit"
+  fi
   if [[ -f "$PIDFILE" ]]; then
     pid="$(cat "$PIDFILE")"
     kill -TERM "$pid" 2>/dev/null && stopped=1
@@ -174,6 +195,10 @@ if [[ "$MODE" == "basinkv-vision" ]]; then
   [[ -s "$MMPROJ" ]] || fail "Vision encoder missing: $MMPROJ (mmproj-BF16.gguf, 902822144 bytes, unsloth/Qwen4-35B-A3B-GGUF)"
   [[ -x "$VISION_EXE" ]] || fail "Vision helper missing/not executable: $VISION_EXE (build terminal/tools/vision target strata-vision)"
 fi
+if [[ -n "$MEM_HIGH" ]]; then
+  command -v systemd-run >/dev/null 2>&1 && systemctl --user is-system-running >/dev/null 2>&1 \
+    || fail "--mem-high needs a systemd user session (systemd-run). Omit it to run uncapped."
+fi
 # The n-gram file doubles as split shard 2 (ISTA DASLab layout); keep the link present.
 if [[ ! -e "$MODEL2" ]]; then
   ln -sf "$NGRAM" "$MODEL2"
@@ -208,15 +233,44 @@ cfg["vision"] = {"exe": exe, "mmproj": mm, "model": model, "gpu": False,
 json.dump(cfg, open(p, "w"), indent=2)
 PYEOF
 fi
+if [[ "$PLE" == "mmap" ]]; then
+  python3 - "$RUNCFG" <<'PYEOF'
+import json, sys
+p = sys.argv[1]
+cfg = json.load(open(p))
+cfg["args"] = [a for a in cfg["args"] if a != "--ple-direct"]
+json.dump(cfg, open(p, "w"), indent=2)
+PYEOF
+fi
+if [[ -n "$PLE_CACHE_MIB" && "$PLE_CACHE_MIB" != "0" ]]; then
+  if [[ "$PLE" == "mmap" ]]; then
+    info "NOTE: --ple-cache-mib only applies with --ple direct (ignored for mmap)."
+  else
+    python3 - "$RUNCFG" "$PLE_CACHE_MIB" <<'PYEOF'
+import json, sys
+p, mib = sys.argv[1], sys.argv[2]
+cfg = json.load(open(p))
+cfg["args"] += ["--ple-cache-mib", mib]
+json.dump(cfg, open(p, "w"), indent=2)
+PYEOF
+  fi
+fi
 
-log "Starting Qwen4 ($ALIAS) at ${HOST}:${PORT}, mode=$MODE, ctx 262144, prompt-cache 6 (recommended default; was 0 for the 2026-12-08 fault tests), engram on SSD (--ple-direct), no draft/MTP, vision=$([[ "$MODE" == "basinkv-vision" ]] && echo "cpu" || echo no)."
+log "Starting Qwen4 ($ALIAS) at ${HOST}:${PORT}, mode=$MODE, ctx 262144, prompt-cache 6 (recommended default; was 0 for the 2026-12-08 fault tests), ple=$PLE${MEM_HIGH:+, mem-high=$MEM_HIGH}, no draft/MTP, vision=$([[ "$MODE" == "basinkv-vision" ]] && echo "cpu" || echo no)."
 info "NOTE: if an illegal access occurs, our fault tests ran with --prompt-cache 0; first retry with 0 before attributing the fault to prompt caching (not proven either way)."
 info "OpenAI-compatible: http://${HOST}:${PORT}/v1/chat/completions (tools per request, no API key)"
 info "Select model '$ALIAS' in OpenCode (provider inkling-local); thinking variants: off|low|high|xhigh."
 info "Logs: $WORK/engine-$MODE.log (engine) and $WORK/serve-$MODE.log (server)"
-nohup env HOME="$WORK/home" PYTHONPATH="$POLY_SRC/terminal" "$PY" -m serve.server \
-  --engine strata --config "$RUNCFG" \
-  --host "$HOST" --port "$PORT" > "$WORK/serve-$MODE.log" 2>&1 &
+SERVE_CMD=(env HOME="$WORK/home" PYTHONPATH="$POLY_SRC/terminal" "$PY" -m serve.server \
+  --engine strata --config "$RUNCFG" --host "$HOST" --port "$PORT")
+if [[ -n "$MEM_HIGH" ]]; then
+  UNIT="fourdragons-qwen4-$MODE.scope"
+  printf '%s' "$UNIT" > "$WORK/scope.unit"
+  nohup systemd-run --user --scope -q -p "MemoryHigh=$MEM_HIGH" --unit="$UNIT" -- "${SERVE_CMD[@]}" \
+    > "$WORK/serve-$MODE.log" 2>&1 &
+else
+  nohup "${SERVE_CMD[@]}" > "$WORK/serve-$MODE.log" 2>&1 &
+fi
 echo $! > "$PIDFILE"
 trap stop_on_signal INT TERM
 

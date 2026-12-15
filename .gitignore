@@ -20,3 +20,12 @@ benchmarks/task_2/
 zcode-session-export.json
 cgptissue.md
 MIGRATION.md
+benchmarks/oldstuff/
+benchmarks/pearl/t2/inference_log.txt
+benchmarks/pearl/t2/task_2_session_export.md
+
+opencode.json
+benchmarks/diagnostics/
+benchmarks/inktest/
+benchmarks/oldstuff/
+benchmarks/pearl/
